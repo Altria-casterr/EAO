@@ -1,0 +1,183 @@
+[
+  {
+    "episode_id": "ep01_soup_v00_seed51",
+    "run_dir": "E:\\EAO\\step0_attribution\\data\\golden_runs\\ep01_soup_v00_seed51\\0051\\run-20261126T092120.270139Z-5187825c",
+    "suite": "libero_object_swap",
+    "language": "Pick up the alphabet soup and place it in the basket",
+    "program_ok": false,
+    "task_success": false,
+    "steps_executed": 0,
+    "termination_reason": "program_error",
+    "gt_has_fault": true,
+    "gt_fault_type": "program_runtime_error",
+    "gt_symptom_phase": "program_init",
+    "gt_root_cause_phase": "program_init",
+    "gt_root_cause_keywords": [
+      "import",
+      "SystemError",
+      "program_error"
+    ],
+    "gt_compound_phases": [
+      "program_init"
+    ],
+    "gt_notes": "Restricted executor crashes on import math before any tool call."
+  },
+  {
+    "episode_id": "ep02_drawer_v00_seed51",
+    "run_dir": "E:\\EAO\\step0_attribution\\data\\golden_runs\\ep02_drawer_v00_seed51\\0051\\run-20261126T092120.356946Z-3b090129",
+    "suite": "libero_goal_swap",
+    "language": "Open the middle layer of the drawer",
+    "program_ok": true,
+    "task_success": false,
+    "steps_executed": 0,
+    "termination_reason": "program_completed",
+    "gt_has_fault": true,
+    "gt_fault_type": "early_perception_gate_abort",
+    "gt_symptom_phase": "approach",
+    "gt_root_cause_phase": "perceive",
+    "gt_root_cause_keywords": [
+      "z_span",
+      "0.04",
+      "bar_candidates",
+      "perceive"
+    ],
+    "gt_compound_phases": [
+      "perceive"
+    ],
+    "gt_notes": "Whole-mask z_span <= 0.04m rejects valid handle masks; 0 motion steps."
+  },
+  {
+    "episode_id": "ep03_drawer_v01_seed53",
+    "run_dir": "E:\\EAO\\step0_attribution\\data\\golden_runs\\ep03_drawer_v01_seed53\\0053\\run-20261126T092120.616139Z-acf5778f",
+    "suite": "libero_goal_swap",
+    "language": "Open the middle layer of the drawer",
+    "program_ok": true,
+    "task_success": false,
+    "steps_executed": 54,
+    "termination_reason": "program_completed",
+    "gt_has_fault": true,
+    "gt_fault_type": "non_converged_approach_causing_empty_pinch",
+    "gt_symptom_phase": "acquire",
+    "gt_root_cause_phase": "approach",
+    "gt_root_cause_keywords": [
+      "contact_res",
+      "converge",
+      "approach",
+      "shortfall"
+    ],
+    "gt_compound_phases": [
+      "approach",
+      "acquire"
+    ],
+    "gt_notes": "Contact move stops 18.1mm short (ok=False); closes jaws on air (jaw=0.042)."
+  },
+  {
+    "episode_id": "ep04_drawer_v01_seed51",
+    "run_dir": "E:\\EAO\\step0_attribution\\data\\golden_runs\\ep04_drawer_v01_seed51\\0051\\run-20261126T092121.474909Z-806cf865",
+    "suite": "libero_goal_swap",
+    "language": "Open the middle layer of the drawer",
+    "program_ok": true,
+    "task_success": false,
+    "steps_executed": 54,
+    "termination_reason": "program_completed",
+    "gt_has_fault": true,
+    "gt_fault_type": "shallow_approach_readiness_deficit_causing_late_slip",
+    "gt_symptom_phase": "manipulate",
+    "gt_root_cause_phase": "approach",
+    "gt_root_cause_keywords": [
+      "contact_res",
+      "approach",
+      "shallow",
+      "converge"
+    ],
+    "gt_compound_phases": [
+      "approach",
+      "manipulate"
+    ],
+    "gt_notes": "8.2mm contact shortfall -> shallow pinch holds in pull 1-2, slips in pull 3!"
+  },
+  {
+    "episode_id": "ep05_drawer_v01_seed52_ok",
+    "run_dir": "E:\\EAO\\step0_attribution\\data\\golden_runs\\ep05_drawer_v01_seed52_ok\\0052\\run-20261126T092122.456883Z-02ec2fd8",
+    "suite": "libero_goal_swap",
+    "language": "Open the middle layer of the drawer",
+    "program_ok": true,
+    "task_success": true,
+    "steps_executed": 38,
+    "termination_reason": "task_succeeded",
+    "gt_has_fault": false,
+    "gt_fault_type": "none",
+    "gt_symptom_phase": "none",
+    "gt_root_cause_phase": "none",
+    "gt_root_cause_keywords": [],
+    "gt_compound_phases": [],
+    "gt_notes": "Healthy success episode on seed 52 (tests 0% false alarm)."
+  },
+  {
+    "episode_id": "ep06_drawer_v02_seed53",
+    "run_dir": "E:\\EAO\\step0_attribution\\data\\golden_runs\\ep06_drawer_v02_seed53\\0053\\run-20261126T092123.507137Z-21684d9b",
+    "suite": "libero_goal_swap",
+    "language": "Open the middle layer of the drawer",
+    "program_ok": true,
+    "task_success": false,
+    "steps_executed": 96,
+    "termination_reason": "program_completed",
+    "gt_has_fault": true,
+    "gt_fault_type": "insufficient_final_displacement_after_slip_recovery",
+    "gt_symptom_phase": "manipulate",
+    "gt_root_cause_phase": "manipulate",
+    "gt_root_cause_keywords": [
+      "drag",
+      "pull",
+      "displacement",
+      "manipulate"
+    ],
+    "gt_compound_phases": [
+      "manipulate"
+    ],
+    "gt_notes": "Real 807-line v02 fix_code.py: slips, regrips, self-reports opened=True, but 0.114m < 0.130m predicate."
+  },
+  {
+    "episode_id": "ep07_soup_v01_seed51",
+    "run_dir": "E:\\EAO\\step0_attribution\\data\\golden_runs\\ep07_soup_v01_seed51\\0051\\run-20261126T092125.540808Z-6abbc098",
+    "suite": "libero_object_swap",
+    "language": "Pick up the alphabet soup and place it in the basket",
+    "program_ok": true,
+    "task_success": false,
+    "steps_executed": 48,
+    "termination_reason": "program_completed",
+    "gt_has_fault": true,
+    "gt_fault_type": "wrong_object_selection_and_unconverged_descent",
+    "gt_symptom_phase": "manipulate",
+    "gt_root_cause_phase": "perceive",
+    "gt_root_cause_keywords": [
+      "perceive",
+      "candidates",
+      "area",
+      "span",
+      "wrong_object"
+    ],
+    "gt_compound_phases": [
+      "perceive",
+      "approach"
+    ],
+    "gt_notes": "Picks green salad bottle (9mm sliver) due to untrimmed soup cloud + non-converged grasp descent."
+  },
+  {
+    "episode_id": "ep08_soup_v02_seed51_ok",
+    "run_dir": "E:\\EAO\\step0_attribution\\data\\golden_runs\\ep08_soup_v02_seed51_ok\\0051\\run-20261126T092126.282733Z-77522a70",
+    "suite": "libero_object_swap",
+    "language": "Pick up the alphabet soup and place it in the basket",
+    "program_ok": true,
+    "task_success": true,
+    "steps_executed": 48,
+    "termination_reason": "task_succeeded",
+    "gt_has_fault": false,
+    "gt_fault_type": "none",
+    "gt_symptom_phase": "none",
+    "gt_root_cause_phase": "none",
+    "gt_root_cause_keywords": [],
+    "gt_compound_phases": [],
+    "gt_notes": "Real 630-line v02 fix_code.py: succeeds mid-release; post-success retract ok=False must NOT trigger false alarm!"
+  }
+]

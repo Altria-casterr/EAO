@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+results/
+dist/
+cache/
+llm_cache/
+step0_attribution/data/golden_runs/
+*.tar.gz
+*.mp4
+*.log

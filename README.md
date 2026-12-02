@@ -2,10 +2,11 @@
 
 RobotSkill evaluation and optimization
 
-本仓库包含三个项目的快照，分别放在三个文件夹里。每个文件夹就是对应项目的根目录。
+本仓库包含四个项目的快照，分别放在四个文件夹里。每个文件夹就是对应项目的根目录。
 
 | 目录 | 对应项目 | 内容 |
 |------|----------|------|
+| [`EAO_base_ASPIRE/`](/Altria-casterr/EAO/tree/main/EAO_base_ASPIRE) | `EAO_base_ASPIRE` | 基于 ASPIRE 的结构化双契约、定量因果归因与长时程迭代修复方法代码（Step 0–2） |
 | [`galaxea-r1pro-ability/`](/Altria-casterr/EAO/tree/main/galaxea-r1pro-ability) | `galaxea-r1pro-ability` | AbilityFramework、ability-mcp-server、docs、requirments 等（131 个文件） |
 | [`galaxea-r1pro-robotskill/`](/Altria-casterr/EAO/tree/main/galaxea-r1pro-robotskill) | `galaxea-r1pro-robotskill` | RobotSkill 技能实现、测试、运行脚本（305 个文件） |
 | [`galaxea-r1pro-sdk/`](/Altria-casterr/EAO/tree/main/galaxea-r1pro-sdk) | `galaxea-r1pro-sdk` | R1 Pro SDK 源码、示例、文档（53 个文件，含 Git LFS 模型） |
@@ -22,6 +23,7 @@ git clone https://github.com/Altria-casterr/EAO.git
 ```text
 EAO/
 ├── README.md
+├── EAO_base_ASPIRE/
 ├── galaxea-r1pro-ability/
 ├── galaxea-r1pro-robotskill/
 └── galaxea-r1pro-sdk/
