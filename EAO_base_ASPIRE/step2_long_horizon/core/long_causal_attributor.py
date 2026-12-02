@@ -55,6 +55,11 @@ class LongAttributionResult:
     stage_table: list[dict[str, Any]] = field(default_factory=list)
 
 
+def _is_fragile_or_faulty_pass(rep: LongAttributionResult, *, deviation_threshold: float = 0.35) -> bool:
+    """Return True when a passing episode has any stage contract fault or high stage deviation."""
+    return bool(rep.is_fragile_pass or rep.has_fault or rep.max_stage_deviation >= deviation_threshold)
+
+
 def _format_hypothesis(
     root_st: PlannedStage,
     sym_st: PlannedStage,
@@ -112,7 +117,7 @@ class QuantitativeCausalAttributor:
             err = (run.outcome.get("error") or {}).get("message", "program_error")
             return LongAttributionResult(
                 has_fault=True,
-                is_fragile_pass=False,
+                is_fragile_pass=bool(dev_task_success is True),
                 max_stage_deviation=1.50,
                 symptom_stage_id="S0_program_init",
                 symptom_phase="program_init",
@@ -133,7 +138,7 @@ class QuantitativeCausalAttributor:
         if parse_err or not stages:
             return LongAttributionResult(
                 has_fault=True,
-                is_fragile_pass=False,
+                is_fragile_pass=bool(dev_task_success is True),
                 max_stage_deviation=1.50,
                 symptom_stage_id="S0_syntax",
                 symptom_phase="program_init",
@@ -240,7 +245,7 @@ class QuantitativeCausalAttributor:
             gate_ev = evals[gate_st.stage_id]
             return LongAttributionResult(
                 has_fault=True,
-                is_fragile_pass=False,
+                is_fragile_pass=bool(dev_task_success is True),
                 max_stage_deviation=max_dev,
                 symptom_stage_id=s_star.stage_id,
                 symptom_phase=s_star.phase,
@@ -325,7 +330,7 @@ class QuantitativeCausalAttributor:
 
         return LongAttributionResult(
             has_fault=True,
-            is_fragile_pass=False,
+            is_fragile_pass=bool(dev_task_success is True),
             max_stage_deviation=max_dev,
             symptom_stage_id=s_star.stage_id,
             symptom_phase=s_star.phase,
@@ -418,8 +423,8 @@ class QuantitativeCausalAttributor:
                     )
             per_seed[seed] = rep
 
-        clean_anchors = [s for s in passed_seeds if not per_seed[s].is_fragile_pass]
-        fragile_passes = [s for s in passed_seeds if per_seed[s].is_fragile_pass]
+        clean_anchors = [s for s in passed_seeds if not _is_fragile_or_faulty_pass(per_seed[s])]
+        fragile_passes = [s for s in passed_seeds if _is_fragile_or_faulty_pass(per_seed[s])]
         regressed_seeds = sorted(set(prev_passing_seeds or []) - set(passed_seeds))
 
         # Group failed seeds by Root-Cause Stage ID (largest cluster first!)
@@ -461,7 +466,7 @@ class QuantitativeCausalAttributor:
         ]
         if fragile_passes:
             brief_lines.append(
-                f"Fragile High-Deviation Pass Seeds (passed by luck with D>=0.35, stabilize margin!): {fragile_passes}"
+                f"Fragile / Contract-Violating Pass Seeds (passed with stage fault or D>=0.35, stabilize margin!): {fragile_passes}"
             )
         if regressed_seeds:
             brief_lines.append(
