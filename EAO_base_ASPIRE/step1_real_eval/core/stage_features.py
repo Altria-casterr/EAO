@@ -114,8 +114,9 @@ def _extract_logged_cloud_spans(program_result: Any) -> tuple[float | None, floa
 
 
 def _pick_camera_png(kf_pngs: dict[str, Path]) -> Path | None:
-    if "agentview" in kf_pngs:
-        return kf_pngs["agentview"]
+    for preferred in ("agentview", "head"):
+        if preferred in kf_pngs:
+            return kf_pngs[preferred]
     return next(iter(kf_pngs.values()), None)
 
 
@@ -158,10 +159,23 @@ def extract_all_stage_features(
 
     bundles: dict[str, StageFeatureBundle] = {}
     currently_closed = False
+    task_succeeded_early = bool(saw_env_term and run.outcome.get("task_success"))
+    running_last_png: Path | None = ep_first_png
+
+    def _first_future_before_png(start_stage_idx: int) -> Path | None:
+        for fut_st in stages[start_stage_idx + 1 :]:
+            for ci in fut_st.matched_call_indices:
+                bkf = run.top_calls[ci].before_keyframe
+                if bkf is not None:
+                    png = _pick_camera_png(bkf.camera_pngs)
+                    if png is not None:
+                        return png
+        return None
 
     for idx, st in enumerate(stages):
         next_st = stages[idx + 1] if idx + 1 < len(stages) else None
-        downstream_reached = 1 if (next_st is None or next_st.execution_state != "NOT_REACHED") else 0
+        any_future_exec = any(s.execution_state != "NOT_REACHED" for s in stages[idx + 1 :])
+        downstream_reached = 1 if (next_st is None or any_future_exec or task_succeeded_early) else 0
         calls: list[AlignedCall] = [run.top_calls[i] for i in st.matched_call_indices]
         active_calls = [c for c in calls if c.call_order not in zero_tick_post_term_orders]
 
@@ -316,6 +330,17 @@ def extract_all_stage_features(
             "logged_target_stroke_m": planned_stroke if st.phase == "manipulate" else None,
         }
 
+        if st.phase == "perceive" and st_before is None and st_after is None:
+            vis_before = running_last_png or ep_first_png
+            vis_after = overlays[-1] if overlays else (_first_future_before_png(idx) or vis_before)
+        else:
+            vis_before = st_before or running_last_png or ep_first_png
+            vis_after = st_after or ep_last_png
+        if st_after is not None:
+            running_last_png = st_after
+        elif st_before is not None:
+            running_last_png = st_before
+
         bundles[st.stage_id] = StageFeatureBundle(
             stage_id=st.stage_id,
             phase=st.phase,
@@ -326,8 +351,8 @@ def extract_all_stage_features(
             visuals=StageVisualRefs(
                 episode_first_png=ep_first_png,
                 episode_last_png=ep_last_png,
-                stage_before_png=st_before or ep_first_png,
-                stage_after_png=st_after or ep_last_png,
+                stage_before_png=vis_before,
+                stage_after_png=vis_after,
                 stage_overlay_pngs=overlays,
             ),
             call_digest=digest,

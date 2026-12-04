@@ -469,20 +469,51 @@ class LongHorizonStageBinder:
             return
 
         stage_ptr = 0
-        for call_idx, call in actionable_calls:
+        phys_apis = MOTION_APIS | GRIPPER_OPEN_APIS | GRIPPER_CLOSE_APIS
+        for pos_idx, (call_idx, call) in enumerate(actionable_calls):
             cname = call.name
+            future_names = [c.name for _, c in actionable_calls[pos_idx + 1 :]]
             while stage_ptr + 1 < len(stages):
                 cur_st = stages[stage_ptr]
                 nxt_st = stages[stage_ptr + 1]
 
-                # 0. Sound AST Feasibility Rule: if `cur_st` has already matched >=1 call and `cname`
+                # 0a. Bypassed optional helper stage (0 matched calls): never force an impossible
+                # API into a non-acquire branch (e.g. skipped `move_torso` or helper move)
+                # when an immediately following stage in the same subgoal expects `cname`.
+                if (
+                    not cur_st.matched_call_indices
+                    and cname not in cur_st.expected_apis
+                    and cur_st.phase != "acquire"
+                ):
+                    if cname in nxt_st.expected_apis:
+                        stage_ptr += 1
+                        continue
+                    if (
+                        stage_ptr + 2 < len(stages)
+                        and nxt_st.phase != "acquire"
+                        and cname not in nxt_st.expected_apis
+                        and cname in stages[stage_ptr + 2].expected_apis
+                    ):
+                        stage_ptr += 2
+                        continue
+
+                # 0b. Sound AST Feasibility Rule: if `cur_st` has already matched >=1 call and `cname`
                 # does NOT appear anywhere in `cur_st.expected_apis`, while a downstream stage DOES
                 # expect `cname`, `cur_st` cannot possibly emit `cname` -> must advance!
+                # Exception: keep in-place pre-pose perception/IK refinement attached to `approach`
+                # rather than jumping over an immediately following `acquire` (`close_gripper`) stage.
                 if (
                     cur_st.matched_call_indices
                     and cname not in cur_st.expected_apis
                     and any(cname in s.expected_apis for s in stages[stage_ptr + 1 :])
                 ):
+                    if (
+                        cur_st.phase == "approach"
+                        and nxt_st.phase == "acquire"
+                        and cname in (PERCEPTION_APIS | PLANNING_APIS)
+                        and any(fn in GRIPPER_CLOSE_APIS for fn in future_names)
+                    ):
+                        break
                     stage_ptr += 1
                     continue
 
@@ -514,26 +545,50 @@ class LongHorizonStageBinder:
 
                 # 3. Approach -> Perceive / Acquire / Manipulate
                 if cur_st.phase == "approach" and nxt_st.phase == "perceive":
-                    if (
-                        cur_st.matched_call_indices
-                        and cname in PERCEPTION_APIS
-                        and cname not in cur_st.expected_apis
-                    ):
-                        stage_ptr += 1
-                        continue
+                    if cur_st.matched_call_indices and cname in PERCEPTION_APIS:
+                        if cname not in cur_st.expected_apis:
+                            stage_ptr += 1
+                            continue
+                        last_in_cur = top_calls[cur_st.matched_call_indices[-1]].name
+                        if last_in_cur in MOTION_APIS and cname in nxt_st.expected_apis:
+                            next_phys = next((fn for fn in future_names if fn in phys_apis), None)
+                            nxt_motion_st = next(
+                                (s for s in stages[stage_ptr + 1 :] if set(s.expected_apis) & phys_apis),
+                                None,
+                            )
+                            nxt_motion_apis = set(nxt_motion_st.expected_apis) if nxt_motion_st else set()
+                            if (
+                                next_phys is None
+                                or next_phys not in cur_st.expected_apis
+                                or next_phys in nxt_motion_apis
+                            ):
+                                stage_ptr += 1
+                                continue
 
                 if cur_st.phase == "approach" and nxt_st.phase == "acquire":
                     nxt_starts_with_close = bool(
                         nxt_st.expected_apis and nxt_st.expected_apis[0] in GRIPPER_CLOSE_APIS
                     )
                     cur_expects_moves = any(a in MOTION_APIS for a in cur_st.expected_apis)
+                    cur_expects_close = any(a in GRIPPER_CLOSE_APIS for a in cur_st.expected_apis)
                     has_moved_in_app = any(
                         top_calls[i].name in MOTION_APIS for i in cur_st.matched_call_indices
+                    )
+                    has_closed_in_app = any(
+                        top_calls[i].name in GRIPPER_CLOSE_APIS for i in cur_st.matched_call_indices
                     )
                     if not cur_expects_moves and cname in MOTION_APIS and cur_st.matched_call_indices:
                         stage_ptr += 1
                         continue
-                    if nxt_starts_with_close and cname in GRIPPER_CLOSE_APIS and has_moved_in_app:
+                    if cur_expects_close and has_closed_in_app and cname in phys_apis:
+                        stage_ptr += 1
+                        continue
+                    if (
+                        nxt_starts_with_close
+                        and cname in GRIPPER_CLOSE_APIS
+                        and has_moved_in_app
+                        and not (cur_expects_close and not has_closed_in_app)
+                    ):
                         stage_ptr += 1
                         continue
 

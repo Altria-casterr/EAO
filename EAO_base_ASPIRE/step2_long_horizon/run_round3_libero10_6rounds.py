@@ -320,11 +320,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--campaign-root",
-        default="/data/models/eao_contract_eval/round3_campaigns/libero10_t3_6rounds",
+        default="/data/ws/EAO/eao_contract_eval/round3_campaigns/libero10_t3_6rounds",
     )
     parser.add_argument(
         "--seed-stage0-from",
-        default="/data/models/eao_contract_eval/round2_campaigns/full_15dev_50test/libero_10_swap_t3_bowl_bottom_drawer_close",
+        default="/data/ws/EAO/eao_contract_eval/round2_campaigns/full_15dev_50test/libero_10_swap_t3_bowl_bottom_drawer_close",
     )
     parser.add_argument("--aspire-root", default="/home/amax/ws/EAO/ASPIRE")
     parser.add_argument("--gpu", type=int, default=3)

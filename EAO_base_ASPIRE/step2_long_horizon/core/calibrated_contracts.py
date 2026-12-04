@@ -365,10 +365,16 @@ class CalibratedLongContractEngine:
             )
 
         vis = feat.visuals
-        if spec.keyframe_pair == "stage_before_after":
-            imgs = [p for p in [vis.stage_before_png, vis.stage_after_png] if p is not None]
+        if feat.phase == "perceive":
+            raw_imgs = [vis.stage_before_png, *(vis.stage_overlay_pngs[-1:] or [vis.stage_after_png])]
+        elif spec.keyframe_pair == "stage_before_after":
+            raw_imgs = [vis.stage_before_png, vis.stage_after_png]
         else:
-            imgs = [p for p in [vis.episode_first_png, vis.episode_last_png] if p is not None]
+            raw_imgs = [vis.episode_first_png, vis.episode_last_png]
+        imgs: list[Path] = []
+        for p in raw_imgs:
+            if p is not None and p not in imgs:
+                imgs.append(p)
 
         if not imgs:
             return PredicateResult(
@@ -438,14 +444,67 @@ class CalibratedLongContractEngine:
         enable_vlm: bool = True,
     ) -> dict[str, StructuredStageContractEval]:
         evals: dict[str, StructuredStageContractEval] = {}
+        task_succeeded_early = bool(
+            run.outcome.get("task_success")
+            and any(features[s.stage_id].metrics.get("episode_terminated_early") == 1 for s in stages)
+        )
+        term_call_order = next(
+            (
+                c.call_order
+                for c in run.top_calls
+                if c.terminated_flag
+                or c.error_code == "terminated"
+                or (isinstance(c.outputs, dict) and c.outputs.get("status") == "terminated")
+            ),
+            None,
+        )
+        if task_succeeded_early and term_call_order is None:
+            phys_orders = [
+                c.call_order
+                for st_it in stages
+                for ci in st_it.matched_call_indices
+                for c in (run.top_calls[ci],)
+                if c.name in ("close_gripper", "open_gripper") or c.step_slice is not None
+            ]
+            if phys_orders:
+                term_call_order = phys_orders[-1]
+        nav_stage_indices = [
+            s.index
+            for s in stages
+            if s.execution_state == "EXECUTED"
+            and any(run.top_calls[ci].name == "navigate_to_pose" for ci in s.matched_call_indices)
+        ]
+        first_nav_idx = nav_stage_indices[0] if nav_stage_indices else None
+        post_nav_localized = bool(
+            first_nav_idx is not None
+            and any(
+                s.index > first_nav_idx
+                and s.phase == "perceive"
+                and (features[s.stage_id].metrics.get("pc_nonempty_calls") or 0) >= 1
+                for s in stages
+            )
+        )
+
         for st in stages:
             feat = features[st.stage_id]
             meta = contract_map.get(st.stage_id, {})
             goal = str(meta.get("goal") or f"{st.phase} subgoal")
             pre = str(meta.get("precondition") or "upstream stage ready")
             specs: list[SynthesizedPredicateSpec] = meta.get("specs", [])
+            any_later_executed = any(s.execution_state == "EXECUTED" for s in stages[st.index + 1 :])
 
             if st.execution_state == "NOT_REACHED":
+                exempt_not_reached = bool(any_later_executed or task_succeeded_early)
+                unreached_dev = 0.0 if exempt_not_reached else 1.0
+                unreached_note = (
+                    "exempt: optional branch bypassed while downstream stages executed"
+                    if any_later_executed
+                    else (
+                        "exempt: episode already succeeded before fallback/cleanup stage"
+                        if task_succeeded_early
+                        else "stage was never reached (0 public API calls)"
+                    )
+                )
                 evals[st.stage_id] = StructuredStageContractEval(
                     stage_id=st.stage_id,
                     phase=st.phase,
@@ -454,18 +513,18 @@ class CalibratedLongContractEngine:
                     completion_status="UNOBSERVABLE",
                     readiness_status="UNOBSERVABLE",
                     execution_state="NOT_REACHED",
-                    completion_deviation=1.0,
-                    readiness_deviation=1.0,
-                    deviation_score=1.0,
+                    completion_deviation=unreached_dev,
+                    readiness_deviation=unreached_dev,
+                    deviation_score=unreached_dev,
                     predicates=[
                         PredicateResult(
                             pred_id=f"{st.stage_id}_reached",
                             contract_kind="completion",
-                            decisive=True,
+                            decisive=not exempt_not_reached,
                             status="UNOBSERVABLE",
-                            margin=0.0,
+                            margin=0.95 if exempt_not_reached else 0.0,
                             channel="trace_trajectory",
-                            evidence_summary="stage was never reached (0 public API calls)",
+                            evidence_summary=unreached_note,
                         )
                     ],
                 )
@@ -473,11 +532,30 @@ class CalibratedLongContractEngine:
 
             preds: list[PredicateResult] = []
             early_term = bool(feat.metrics.get("episode_terminated_early") == 1)
+            post_goal_cleanup = bool(
+                task_succeeded_early
+                and term_call_order is not None
+                and st.matched_call_indices
+                and any(run.top_calls[ci].call_order >= term_call_order for ci in st.matched_call_indices)
+            )
+            mobile_scout_exempt = bool(
+                st.index == 0
+                and st.phase == "perceive"
+                and first_nav_idx is not None
+                and first_nav_idx > st.index
+                and post_nav_localized
+            )
             for sp in specs:
                 if sp.metric_expr:
                     st_code, m_val, expl = evaluate_continuous_predicate(
                         sp.metric_expr, feat.metrics, sp.warn_expr
                     )
+                    if post_goal_cleanup and st_code in ("VIOLATED", "MARGINAL"):
+                        st_code, m_val = "SAT", 0.95
+                        expl = f"exempt post-goal cleanup after task_succeeded ({expl})"
+                    elif mobile_scout_exempt and st_code == "VIOLATED":
+                        st_code, m_val = "SAT", 0.85
+                        expl = f"exempt initial FOV scout prior to mobile search ({expl})"
                     preds.append(
                         PredicateResult(
                             pred_id=sp.pred_id,
@@ -490,14 +568,26 @@ class CalibratedLongContractEngine:
                         )
                     )
                 if sp.vlm_question and enable_vlm:
-                    preds.append(
-                        self._run_calibrated_vqa(
-                            task_language=run.task_language,
-                            spec=sp,
-                            feat=feat,
-                            early_terminated=early_term,
-                        )
+                    vqa_res = self._run_calibrated_vqa(
+                        task_language=run.task_language,
+                        spec=sp,
+                        feat=feat,
+                        early_terminated=early_term,
                     )
+                    if mobile_scout_exempt and vqa_res.status == "VIOLATED":
+                        vqa_res = PredicateResult(
+                            pred_id=vqa_res.pred_id,
+                            contract_kind=vqa_res.contract_kind,
+                            decisive=vqa_res.decisive,
+                            status="SAT",
+                            margin=0.85,
+                            channel=vqa_res.channel,
+                            evidence_summary=(
+                                "exempt initial FOV scout: target outside reset view and localized after "
+                                f"mobile search | {vqa_res.evidence_summary}"
+                            ),
+                        )
+                    preds.append(vqa_res)
 
             c_preds = [p for p in preds if p.contract_kind == "completion"]
             r_preds = [p for p in preds if p.contract_kind == "readiness"]

@@ -681,7 +681,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--campaign-root",
-        default="/data/models/eao_contract_eval/round2_campaigns/full_15dev_50test",
+        default="/data/ws/EAO/eao_contract_eval/round2_campaigns/full_15dev_50test",
     )
     parser.add_argument("--aspire-root", default="/home/amax/ws/EAO/ASPIRE")
     parser.add_argument("--gpu", type=int, default=3)

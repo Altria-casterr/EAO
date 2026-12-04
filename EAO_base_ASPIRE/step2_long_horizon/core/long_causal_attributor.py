@@ -169,7 +169,17 @@ class QuantitativeCausalAttributor:
 
         # CEGAR Contract Escape Refinement when all executed stages have Completion == SAT yet dev_task_success == False
         escape_triggered = False
-        any_not_reached = any(s.execution_state == "NOT_REACHED" for s in stages)
+        task_succeeded_early = bool(
+            run.outcome.get("task_success")
+            and any(features[s.stage_id].metrics.get("episode_terminated_early") == 1 for s in stages)
+        )
+
+        def _is_abort_not_reached(st_obj: PlannedStage) -> bool:
+            if st_obj.execution_state != "NOT_REACHED" or task_succeeded_early:
+                return False
+            return not any(later.execution_state == "EXECUTED" for later in stages[st_obj.index + 1 :])
+
+        any_not_reached = any(_is_abort_not_reached(s) for s in stages)
         any_comp_violated = any(evals[s.stage_id].completion_status == "VIOLATED" for s in stages)
         if (not any_not_reached) and (not any_comp_violated) and (dev_task_success is False):
             esc = self.engine.synthesize_escape_predicate(
@@ -212,10 +222,10 @@ class QuantitativeCausalAttributor:
         ]
         max_dev = round(max((evals[s.stage_id].deviation_score for s in stages), default=0.0), 4)
 
-        # Locate first explicit symptom stage s_star (deviation jump to VIOLATED or NOT_REACHED)
+        # Locate first explicit symptom stage s_star (deviation jump to VIOLATED or non-exempt NOT_REACHED)
         s_star: PlannedStage | None = None
         for s in stages:
-            if s.execution_state == "NOT_REACHED" or evals[s.stage_id].completion_status == "VIOLATED":
+            if _is_abort_not_reached(s) or evals[s.stage_id].completion_status == "VIOLATED":
                 s_star = s
                 break
 

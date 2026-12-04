@@ -88,7 +88,7 @@ class Campaign:
     def agent_home(self, name):
         target = self.control/'agent_homes'/name
         if not target.exists():
-            source = Path('/data/models/eao_contract_eval/.dsh_home')
+            source = Path('/data/ws/EAO/eao_contract_eval/.dsh_home')
             target.mkdir(parents=True, mode=0o700)
             for file in ('settings.yaml', '.credentials.yaml'):
                 if (source/file).exists():
@@ -288,7 +288,7 @@ print('ISOLATION_PASS: external experiments, skill library and heldout are absen
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--campaign-root',default='/data/models/eao_contract_eval/round3_campaigns/libero10_t3_6rounds')
+    p.add_argument('--campaign-root',default='/data/ws/EAO/eao_contract_eval/round3_campaigns/libero10_t3_6rounds')
     p.add_argument('--aspire-root',default='/home/amax/ws/EAO/ASPIRE')
     p.add_argument('--gpu',type=int,default=3)
     p.add_argument('--preflight-only',action='store_true')

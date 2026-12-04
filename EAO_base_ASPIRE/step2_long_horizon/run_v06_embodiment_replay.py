@@ -101,8 +101,8 @@ class Replay(Campaign):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--original-root',default='/data/models/eao_contract_eval/round3_campaigns/libero10_t3_6rounds')
-    p.add_argument('--campaign-root',default='/data/models/eao_contract_eval/round3_campaigns/libero10_t3_6rounds/v06_embodiment_replay_20261201')
+    p.add_argument('--original-root',default='/data/ws/EAO/eao_contract_eval/round3_campaigns/libero10_t3_6rounds')
+    p.add_argument('--campaign-root',default='/data/ws/EAO/eao_contract_eval/round3_campaigns/libero10_t3_6rounds/v06_embodiment_replay_20261201')
     p.add_argument('--aspire-root',default='/home/amax/ws/EAO/ASPIRE')
     p.add_argument('--gpu',type=int,default=3)
     p.add_argument('--preflight-only',action='store_true')
